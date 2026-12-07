@@ -1,8 +1,9 @@
-import { Component, OnInit, ViewEncapsulation } from '@angular/core';
+import { Component, OnInit, OnDestroy, ViewEncapsulation } from '@angular/core';
 import { Router } from '@angular/router';
 import { NavbarComponent } from '../navbar/navbar.component';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
+import { Subscription } from 'rxjs';
 import { AuthService } from '../../services/auth.service';
 import { CustomModalComponent } from '../../shared/custom-modal/custom-modal.component';
 
@@ -21,7 +22,7 @@ interface UserProfile {
   imports: [NavbarComponent, FormsModule, CommonModule,CustomModalComponent],
   encapsulation: ViewEncapsulation.None
 })
-export class ProfileComponent implements OnInit {
+export class ProfileComponent implements OnInit, OnDestroy {
   user: UserProfile = {
     username: '',
     email: '',
@@ -32,10 +33,12 @@ export class ProfileComponent implements OnInit {
   profileImage: string | ArrayBuffer | null = null;
   isEditing: boolean = false;
   showSaveButton: boolean = false;
-   isModalOpen = false;
+  isModalOpen = false;
   modalTitle = '';
   modalMessage = '';
   modalType: 'success' | 'error' | 'warning' | 'info' = 'info';
+  private authSub?: Subscription;
+  private originalUser?: UserProfile;
   constructor(private router: Router, private authService: AuthService) {}
     openModal(title: string, message: string, type: any = 'info') {
     this.modalTitle = title;
@@ -44,7 +47,7 @@ export class ProfileComponent implements OnInit {
     this.isModalOpen = true;
   }
   ngOnInit() {
-    this.authService.currentUser$.subscribe(user => {
+    this.authSub = this.authService.currentUser$.subscribe(user => {
 
         if (!user) {
             this.router.navigate(['/signin']);
@@ -57,14 +60,22 @@ export class ProfileComponent implements OnInit {
             profileImage: user.avatar || '',
             mobileNumber: user.mobileNumber || ''
         };
+        this.originalUser = { ...this.user };
 
         this.profileImage = user.avatar || '';
 
     });
-}
+  }
+
+  ngOnDestroy(): void {
+    this.authSub?.unsubscribe();
+  }
 
   toggleEditMode(): void {
     this.isEditing = !this.isEditing;
+    if (!this.isEditing && this.originalUser) {
+      this.user = { ...this.originalUser };
+    }
   }
 
   async onUpdateProfile(): Promise<void> {
@@ -81,8 +92,8 @@ export class ProfileComponent implements OnInit {
         });
         this.openModal('Success', 'Profile updated successfully!', 'success');
         this.isEditing = false;
-      } catch (error) {
-        this.openModal('Error', 'Error updating profile', 'error');
+      } catch (error: any) {
+        this.openModal('Error', error?.error?.message || 'Error updating profile', 'error');
       }
     } else {
       this.openModal('Error', 'Please fill out all fields.', 'error');

@@ -6,6 +6,73 @@ import User from "../models/User.js";
 import { getExchangeRate } from "../services/currency.service.js";
 import RecurringExpense from "../models/RecurringExpense.js";
 
+const isRegisteredMember = (group, userId) =>
+    group.members.some(
+        (member) => member.user && member.user.toString() === userId.toString()
+    );
+
+const isAnyGroupMember = (group, memberId) =>
+    group.members.some(
+        (member) =>
+            (member.user ? member.user.toString() : member._id.toString()) ===
+            memberId.toString()
+    );
+
+/**
+ * Populate paidBy and paidTo fields on lean expense/recurring records,
+ * resolving both registered User documents and guest subdocument members.
+ */
+const populateExpenseMembers = async (group, items) => {
+    const guestMemberIds = group.members
+        .filter((m) => !m.user)
+        .map((m) => m._id.toString());
+
+    const registeredUserIds = [];
+    items.forEach((item) => {
+        if (item.paidBy && !guestMemberIds.includes(item.paidBy.toString())) {
+            registeredUserIds.push(item.paidBy.toString());
+        }
+        if (item.paidTo && !guestMemberIds.includes(item.paidTo.toString())) {
+            registeredUserIds.push(item.paidTo.toString());
+        }
+    });
+
+    const users = await User.find(
+        { _id: { $in: registeredUserIds } },
+        "username email"
+    ).lean();
+    const userMap = {};
+    users.forEach((u) => {
+        userMap[u._id.toString()] = u;
+    });
+
+    const resolveMember = (memberId) => {
+        const idStr = memberId.toString();
+        if (guestMemberIds.includes(idStr)) {
+            const guestMember = group.members.find((m) => m._id.toString() === idStr);
+            return {
+                _id: guestMember._id,
+                username: guestMember.username,
+                email: guestMember.email || "temp@fairshare.fake",
+                avatar: "",
+            };
+        }
+        return (
+            userMap[idStr] || {
+                _id: memberId,
+                username: "Unknown User",
+                email: "",
+            }
+        );
+    };
+
+    return items.map((item) => {
+        if (item.paidBy) item.paidBy = resolveMember(item.paidBy);
+        if (item.paidTo) item.paidTo = resolveMember(item.paidTo);
+        return item;
+    });
+};
+
 /**
  * Create Expense
  */
@@ -15,7 +82,7 @@ export const createExpense = async (req, res) => {
         const {
             groupId,
             amount,
-            currency = "INR",
+            currency,
             description,
             category,
             expenseDate,
@@ -47,18 +114,14 @@ export const createExpense = async (req, res) => {
         const expenseCurrency = currency || group.currency || "INR";
         let exchangeRate = 1;
         let convertedAmount = amount;
-        
+
         if (expenseCurrency !== (group.currency || "INR")) {
             exchangeRate = await getExchangeRate(group.currency || "INR", expenseCurrency);
             convertedAmount = amount / exchangeRate;
         }
 
         // Check if logged-in user is a member
-        const isMember = group.members.some(
-            member => member.user.toString() === req.user.id.toString()
-        );
-
-        if (!isMember) {
+        if (!isRegisteredMember(group, req.user.id)) {
             return res.status(403).json({
                 success: false,
                 message: "You are not a member of this group."
@@ -67,11 +130,7 @@ export const createExpense = async (req, res) => {
 
         const payeeId = paidBy || req.user.id;
 
-        const isPayeeMember = group.members.some(
-            member => (member.user ? member.user.toString() : member._id.toString()) === payeeId.toString()
-        );
-
-        if (!isPayeeMember) {
+        if (!isAnyGroupMember(group, payeeId)) {
             return res.status(400).json({
                 success: false,
                 message: "The payee must be a member of this group."
@@ -85,10 +144,7 @@ export const createExpense = async (req, res) => {
                     message: "Recipient is required for settlements."
                 });
             }
-            const isRecipientMember = group.members.some(
-                member => (member.user ? member.user.toString() : member._id.toString()) === paidTo.toString()
-            );
-            if (!isRecipientMember) {
+            if (!isAnyGroupMember(group, paidTo)) {
                 return res.status(400).json({
                     success: false,
                     message: "The recipient must be a member of this group."
@@ -207,11 +263,7 @@ export const getGroupExpenses = async (req, res) => {
             });
         }
 
-        const isMember = group.members.some(
-            member => member.user.toString() === req.user.id.toString()
-        );
-
-        if (!isMember) {
+        if (!isRegisteredMember(group, req.user.id)) {
             return res.status(403).json({
                 success: false,
                 message: "Access denied."
@@ -221,48 +273,10 @@ export const getGroupExpenses = async (req, res) => {
         const expenses = await Expense.find({
             group: groupId
         })
-        .sort({ expenseDate: -1 })
-        .lean();
+            .sort({ expenseDate: -1 })
+            .lean();
 
-        // Get group guest members to construct virtual user profiles
-        const guestMemberIds = group.members
-            .filter(m => !m.user)
-            .map(m => m._id.toString());
-
-        // Find registered user IDs to populate
-        const registeredUserIds = expenses
-            .map(e => e.paidBy ? e.paidBy.toString() : null)
-            .filter(id => id && !guestMemberIds.includes(id));
-
-        // Fetch registered user details
-        const users = await User.find({ _id: { $in: registeredUserIds } }, "username email avatar").lean();
-        const userMap = {};
-        users.forEach(u => {
-            userMap[u._id.toString()] = u;
-        });
-
-        // Construct populated expenses
-        const populatedExpenses = expenses.map(expense => {
-            if (expense.paidBy) {
-                const payerIdStr = expense.paidBy.toString();
-                if (guestMemberIds.includes(payerIdStr)) {
-                    const guestMember = group.members.find(m => m._id.toString() === payerIdStr);
-                    expense.paidBy = {
-                        _id: guestMember._id,
-                        username: guestMember.username,
-                        email: guestMember.email || "temp@fairshare.fake",
-                        avatar: ""
-                    };
-                } else {
-                    expense.paidBy = userMap[payerIdStr] || {
-                        _id: expense.paidBy,
-                        username: "Unknown User",
-                        email: ""
-                    };
-                }
-            }
-            return expense;
-        });
+        const populatedExpenses = await populateExpenseMembers(group, expenses);
 
         res.status(200).json({
             success: true,
@@ -304,11 +318,7 @@ export const updateExpense = async (req, res) => {
         }
 
         // Check if logged-in user is a member of the group
-        const isMember = group.members.some(
-            member => member.user.toString() === req.user.id.toString()
-        );
-
-        if (!isMember) {
+        if (!isRegisteredMember(group, req.user.id)) {
             return res.status(403).json({
                 success: false,
                 message: "Access denied."
@@ -317,10 +327,7 @@ export const updateExpense = async (req, res) => {
 
         // If payee is being updated, verify payee is a member
         if (paidBy) {
-            const isPayeeMember = group.members.some(
-                member => (member.user ? member.user.toString() : member._id.toString()) === paidBy.toString()
-            );
-            if (!isPayeeMember) {
+            if (!isAnyGroupMember(group, paidBy)) {
                 return res.status(400).json({
                     success: false,
                     message: "The payee must be a member of this group."
@@ -330,11 +337,11 @@ export const updateExpense = async (req, res) => {
         }
 
         const expenseCurrency = currency !== undefined ? currency : (expense.currency || "INR");
-        const originalAmountVal = amount !== undefined ? amount : (expense.originalAmount || expense.amount);
-        
+        const originalAmountVal = amount !== undefined ? amount : (expense.originalAmount ?? expense.amount);
+
         let exchangeRate = expense.exchangeRate || 1;
         let convertedAmount = expense.amount;
-        
+
         if (amount !== undefined || currency !== undefined) {
             if (expenseCurrency !== (group.currency || "INR")) {
                 exchangeRate = await getExchangeRate(group.currency || "INR", expenseCurrency);
@@ -346,9 +353,9 @@ export const updateExpense = async (req, res) => {
         }
 
         const finalSplitType = splitType !== undefined ? splitType : expense.splitType;
-        const finalSplits = splits !== undefined 
-            ? splits 
-            : expense.splits.map(s => ({ memberId: s.memberId, value: s.originalValue || s.value }));
+        const finalSplits = splits !== undefined
+            ? splits
+            : expense.splits.map(s => ({ memberId: s.memberId, value: s.originalValue ?? s.value }));
 
         if (finalSplits && finalSplits.length > 0) {
             if (finalSplitType === "exact") {
@@ -448,11 +455,7 @@ export const deleteExpense = async (req, res) => {
         }
 
         // Check if logged-in user is a member of the group
-        const isMember = group.members.some(
-            member => member.user.toString() === req.user.id.toString()
-        );
-
-        if (!isMember) {
+        if (!isRegisteredMember(group, req.user.id)) {
             return res.status(403).json({
                 success: false,
                 message: "Access denied."
@@ -547,7 +550,7 @@ export const createRecurringExpense = async (req, res) => {
         const {
             groupId,
             amount,
-            currency = "INR",
+            currency,
             description,
             category,
             startDate,
@@ -572,10 +575,7 @@ export const createRecurringExpense = async (req, res) => {
             });
         }
 
-        const isMember = group.members.some(
-            member => member.user.toString() === req.user.id.toString()
-        );
-        if (!isMember) {
+        if (!isRegisteredMember(group, req.user.id)) {
             return res.status(403).json({
                 success: false,
                 message: "You are not a member of this group."
@@ -583,6 +583,14 @@ export const createRecurringExpense = async (req, res) => {
         }
 
         const payeeId = paidBy || req.user.id;
+        if (!isAnyGroupMember(group, payeeId)) {
+            return res.status(400).json({
+                success: false,
+                message: "The payee must be a member of this group."
+            });
+        }
+
+        const expenseCurrency = currency || group.currency || "INR";
 
         // Validate splits if provided
         if (splits && Array.isArray(splits) && splits.length > 0) {
@@ -633,7 +641,7 @@ export const createRecurringExpense = async (req, res) => {
             group: groupId,
             paidBy: payeeId,
             amount,
-            currency,
+            currency: expenseCurrency,
             description,
             category: category || "Other",
             splitType: splitType || "equal",
@@ -672,10 +680,7 @@ export const getGroupRecurringExpenses = async (req, res) => {
             });
         }
 
-        const isMember = group.members.some(
-            member => member.user.toString() === req.user.id.toString()
-        );
-        if (!isMember) {
+        if (!isRegisteredMember(group, req.user.id)) {
             return res.status(403).json({
                 success: false,
                 message: "Access denied."
@@ -685,12 +690,14 @@ export const getGroupRecurringExpenses = async (req, res) => {
         const recurringExpenses = await RecurringExpense.find({
             group: groupId
         })
-        .populate("paidBy", "username email avatar")
-        .sort({ createdAt: -1 });
+            .sort({ createdAt: -1 })
+            .lean();
+
+        const populatedRecurring = await populateExpenseMembers(group, recurringExpenses);
 
         res.status(200).json({
             success: true,
-            data: recurringExpenses
+            data: populatedRecurring
         });
     } catch (error) {
         console.error(error);
@@ -725,10 +732,7 @@ export const updateRecurringExpenseStatus = async (req, res) => {
             });
         }
 
-        const isMember = group.members.some(
-            member => member.user.toString() === req.user.id.toString()
-        );
-        if (!isMember) {
+        if (!isRegisteredMember(group, req.user.id)) {
             return res.status(403).json({
                 success: false,
                 message: "Access denied."
@@ -778,10 +782,7 @@ export const deleteRecurringExpense = async (req, res) => {
             });
         }
 
-        const isMember = group.members.some(
-            member => member.user.toString() === req.user.id.toString()
-        );
-        if (!isMember) {
+        if (!isRegisteredMember(group, req.user.id)) {
             return res.status(403).json({
                 success: false,
                 message: "Access denied."
@@ -801,4 +802,4 @@ export const deleteRecurringExpense = async (req, res) => {
             message: "Internal Server Error"
         });
     }
-};
+};

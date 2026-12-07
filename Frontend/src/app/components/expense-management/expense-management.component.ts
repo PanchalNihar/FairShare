@@ -292,7 +292,7 @@ export class ExpenseManagementComponent implements OnInit, OnDestroy {
         return 'Please select at least one member to split the expense.';
       }
       const share = count > 0 ? (this.expenseAmount / count).toFixed(2) : 0;
-      return `Splitting equally among ${count} members (₹${share} each).`;
+      return `Splitting equally among ${count} members (${this.expenseCurrency} ${share} each).`;
     }
     if (this.splitType === 'exact') {
       const totalSplits = this.getSplitsTotal();
@@ -301,8 +301,8 @@ export class ExpenseManagementComponent implements OnInit, OnDestroy {
         return 'Exact amounts match total expense amount!';
       }
       return diff > 0 
-        ? `Remaining to assign: ₹${diff.toFixed(2)}` 
-        : `Over-assigned by: ₹${Math.abs(diff).toFixed(2)}`;
+        ? `Remaining to assign: ${this.expenseCurrency} ${diff.toFixed(2)}` 
+        : `Over-assigned by: ${this.expenseCurrency} ${Math.abs(diff).toFixed(2)}`;
     }
     if (this.splitType === 'percentage') {
       const totalPct = this.getSplitsTotal();
@@ -350,12 +350,47 @@ export class ExpenseManagementComponent implements OnInit, OnDestroy {
     if (!this.currentUser || !expense.paidBy) return false;
     const currentUserId = (this.currentUser._id || this.currentUser.id || '').toString();
     const payerId = (expense.paidBy._id || expense.paidBy || '').toString();
-    return currentUserId && payerId && currentUserId === payerId;
+    return Boolean(currentUserId && payerId && currentUserId === payerId);
+  }
+
+  getUserShare(expense: Expense): number {
+    if (expense.isSettlement) {
+      return 0;
+    }
+    const currentUserId = (this.currentUser?._id || this.currentUser?.id || '').toString();
+    const splitType = expense.splitType || 'equal';
+    const splits = expense.splits || [];
+
+    if (splitType === 'equal' && splits.length === 0) {
+      return this.getSplitShare(expense.amount, expense.expenseDate);
+    }
+
+    const userSplit = splits.find((s) => s.memberId?.toString() === currentUserId);
+    if (!userSplit) {
+      return 0;
+    }
+
+    if (splitType === 'equal') {
+      return Number((expense.amount / splits.length).toFixed(2));
+    }
+    if (splitType === 'exact') {
+      return Number(userSplit.value.toFixed(2));
+    }
+    if (splitType === 'percentage') {
+      return Number(((expense.amount * userSplit.value) / 100).toFixed(2));
+    }
+    if (splitType === 'shares') {
+      const totalShares = splits.reduce((sum, s) => sum + Number(s.value || 0), 0);
+      return totalShares > 0
+        ? Number(((expense.amount * userSplit.value) / totalShares).toFixed(2))
+        : 0;
+    }
+    return this.getSplitShare(expense.amount, expense.expenseDate);
   }
 
   getUserLentAmount(expense: Expense): number {
     const total = expense.amount;
-    const share = this.getSplitShare(total, expense.expenseDate);
+    const share = this.getUserShare(expense);
     return Number((total - share).toFixed(2));
   }
 
@@ -366,14 +401,13 @@ export class ExpenseManagementComponent implements OnInit, OnDestroy {
     }
     const currentUserId = this.currentUser._id || this.currentUser.id;
     const found = this.selectedGroupMembers.find((m) => {
-      const memberId = m.user?._id || m.user?.id || m.user;
+      const memberId = this.getMemberId(m);
       return memberId && currentUserId && memberId.toString() === currentUserId.toString();
     });
     if (found) {
-      this.selectedPayeeId = (found.user?._id || found.user?.id || found.user).toString();
+      this.selectedPayeeId = this.getMemberId(found);
     } else if (this.selectedGroupMembers.length > 0) {
-      const firstMember = this.selectedGroupMembers[0];
-      this.selectedPayeeId = (firstMember.user?._id || firstMember.user?.id || firstMember.user).toString();
+      this.selectedPayeeId = this.getMemberId(this.selectedGroupMembers[0]);
     }
   }
 
@@ -387,13 +421,14 @@ export class ExpenseManagementComponent implements OnInit, OnDestroy {
     this.isQuickAdding = true;
 
     try {
-      const memberNames = this.selectedGroupMembers.map(m => m.user?.username).filter(Boolean);
+      const memberNames = this.selectedGroupMembers.map(m => this.getMemberName(m)).filter(Boolean);
       
       const response = await this.expenseService.quickAddText(this.quickAddInputText, memberNames);
 
       if (response) {
         if (response.amount) {
           this.expenseAmount = response.amount;
+          this.onAmountChange();
         }
         if (response.description) {
           this.expenseDescription = response.description;
@@ -411,10 +446,10 @@ export class ExpenseManagementComponent implements OnInit, OnDestroy {
 
         if (response.payerName) {
           const matchedMember = this.selectedGroupMembers.find(m => 
-            m.user?.username?.toLowerCase() === response.payerName.toLowerCase()
+            this.getMemberName(m).toLowerCase() === response.payerName.toLowerCase()
           );
           if (matchedMember) {
-            this.selectedPayeeId = (matchedMember.user?._id || matchedMember.user?.id || matchedMember.user).toString();
+            this.selectedPayeeId = this.getMemberId(matchedMember);
           } else {
             this.defaultPayeeToCurrentUser();
           }
@@ -463,6 +498,7 @@ export class ExpenseManagementComponent implements OnInit, OnDestroy {
       if (response) {
         if (response.amount) {
           this.expenseAmount = response.amount;
+          this.onAmountChange();
         }
         if (response.merchant) {
           this.expenseDescription = response.merchant;
@@ -623,19 +659,18 @@ export class ExpenseManagementComponent implements OnInit, OnDestroy {
             }
         }
 
-        await this.expenseService.loadExpenses(
-            this.selectedGroupId
-        );
-
         this.clearForm();
         this.isEditing = false;
         this.editingExpenseId = '';
 
     }
-    catch(error){
-
+    catch (error: any) {
         console.error(error);
-
+        this.openModal(
+            'Error',
+            error?.error?.message || error?.message || 'Unable to save expense.',
+            'error'
+        );
     }
 
 }
@@ -644,10 +679,10 @@ export class ExpenseManagementComponent implements OnInit, OnDestroy {
     this.isEditing = true;
     this.editingExpenseId = expense._id;
     this.expenseCurrency = expense.currency || 'INR';
-    this.expenseAmount = expense.originalAmount || expense.amount;
+    this.expenseAmount = expense.originalAmount ?? expense.amount;
     this.expenseDescription = expense.description;
     this.expenseCategory = expense.category;
-    this.selectedPayeeId = expense.paidBy._id || (expense.paidBy as any);
+    this.selectedPayeeId = expense.paidBy?._id || (expense.paidBy as any);
     this.expenseDate = new Date(expense.expenseDate || expense.createdAt || new Date().toISOString()).toISOString().split('T')[0];
     
     // Load custom splits if they exist
@@ -662,7 +697,7 @@ export class ExpenseManagementComponent implements OnInit, OnDestroy {
       expense.splits.forEach((split) => {
         const mId = split.memberId;
         this.splitChecked[mId] = true;
-        this.splitValues[mId] = split.originalValue || split.value;
+        this.splitValues[mId] = split.originalValue ?? split.value;
       });
     }
   }

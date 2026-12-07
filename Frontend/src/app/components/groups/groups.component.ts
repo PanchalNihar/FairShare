@@ -31,6 +31,8 @@ export class GroupsComponent implements OnInit, OnDestroy {
 
   newMember = '';
   searchResults: UserSearch[] = [];
+  manageNewMember = '';
+  manageSearchResults: UserSearch[] = [];
   selectedMembers: UserSearch[] = [];
   selectedGroupForManage: any = null;
   currentUser: any = null;
@@ -159,14 +161,13 @@ export class GroupsComponent implements OnInit, OnDestroy {
     }
   }
 
-  async searchUser() {
-    if (!this.newMember.trim()) {
-      this.searchResults = [];
-      return;
+  private async buildSearchResults(query: string): Promise<UserSearch[]> {
+    const input = query.trim();
+    if (!input) {
+      return [];
     }
 
-    const results = await this.groupService.searchUsers(this.newMember);
-    const input = this.newMember.trim();
+    const results = await this.groupService.searchUsers(input);
     let customUser: UserSearch;
 
     if (input.includes('@')) {
@@ -185,12 +186,47 @@ export class GroupsComponent implements OnInit, OnDestroy {
       };
     }
 
-    // Filter out duplicates from API results that might match email/username
     const filteredResults = results.filter(
       (r) => r.email.toLowerCase() !== customUser.email.toLowerCase()
     );
 
-    this.searchResults = [customUser, ...filteredResults];
+    return [customUser, ...filteredResults];
+  }
+
+  async searchUser() {
+    const query = this.newMember.trim();
+    if (!query) {
+      this.searchResults = [];
+      return;
+    }
+
+    try {
+      const results = await this.buildSearchResults(query);
+      if (this.newMember.trim() === query) {
+        this.searchResults = results;
+      }
+    } catch (error) {
+      console.error(error);
+      this.searchResults = [];
+    }
+  }
+
+  async searchManageUser() {
+    const query = this.manageNewMember.trim();
+    if (!query) {
+      this.manageSearchResults = [];
+      return;
+    }
+
+    try {
+      const results = await this.buildSearchResults(query);
+      if (this.manageNewMember.trim() === query) {
+        this.manageSearchResults = results;
+      }
+    } catch (error) {
+      console.error(error);
+      this.manageSearchResults = [];
+    }
   }
 
   selectUser(user: UserSearch) {
@@ -223,22 +259,42 @@ export class GroupsComponent implements OnInit, OnDestroy {
 
   manageGroup(group: any) {
     this.selectedGroupForManage = group;
+    this.manageNewMember = '';
+    this.manageSearchResults = [];
   }
 
   async addMemberToGroup(user: UserSearch) {
-    const memberParam = user._id ? user._id : { username: user.username, email: user.email, isNew: true };
-    await this.groupService.addMember(
-      this.selectedGroupForManage._id,
-      memberParam,
-    );
+    if (!this.selectedGroupForManage) return;
+    try {
+      const memberParam = user._id ? user._id : { username: user.username, email: user.email, isNew: true };
+      await this.groupService.addMember(
+        this.selectedGroupForManage._id,
+        memberParam,
+      );
 
-    this.newMember = '';
-
-    this.searchResults = [];
+      this.manageNewMember = '';
+      this.manageSearchResults = [];
+    } catch (error: any) {
+      console.error(error);
+      this.openModal(
+        'Error',
+        error?.error?.message || 'Unable to add member.',
+        'error'
+      );
+    }
   }
 
   async removeMember(group: any, member: any) {
-    await this.groupService.removeMember(group._id, member.user._id);
+    try {
+      await this.groupService.removeMember(group._id, member.user._id);
+    } catch (error: any) {
+      console.error(error);
+      this.openModal(
+        'Error',
+        error?.error?.message || 'Unable to remove member.',
+        'error'
+      );
+    }
   }
 
   removeGroup(group: any) {

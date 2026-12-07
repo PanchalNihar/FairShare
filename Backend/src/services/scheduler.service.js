@@ -3,9 +3,34 @@ import Expense from "../models/Expense.js";
 import Group from "../models/Group.js";
 import { getExchangeRate } from "./currency.service.js";
 
+const stepDateByFrequency = (date, frequency) => {
+    const next = new Date(date);
+    if (frequency === "daily") {
+        next.setDate(next.getDate() + 1);
+    } else if (frequency === "weekly") {
+        next.setDate(next.getDate() + 7);
+    } else if (frequency === "yearly") {
+        next.setFullYear(next.getFullYear() + 1);
+    } else {
+        next.setMonth(next.getMonth() + 1); // default monthly
+    }
+    return next;
+};
+
+/**
+ * Advance nextDueDate past referenceDate so an overdue rule does not
+ * re-fire every scheduler tick for historical missed periods.
+ */
+export const computeNextDueDate = (currentDueDate, frequency, referenceDate = new Date()) => {
+    let nextDueDate = stepDateByFrequency(currentDueDate, frequency);
+    while (nextDueDate <= referenceDate) {
+        nextDueDate = stepDateByFrequency(nextDueDate, frequency);
+    }
+    return nextDueDate;
+};
+
 export const checkRecurringExpenses = async () => {
     try {
-        console.log("[Scheduler] Checking for due recurring expenses...");
         const now = new Date();
         
         // Find active rules where nextDueDate <= now
@@ -43,7 +68,7 @@ export const checkRecurringExpenses = async () => {
             let processedSplits = [];
             if (rule.splits && rule.splits.length > 0) {
                 processedSplits = rule.splits.map(s => {
-                    const originalVal = Number(s.originalValue || s.value);
+                    const originalVal = Number(s.originalValue ?? s.value);
                     const convertedVal = rule.splitType === "exact" ? (originalVal / exchangeRate) : originalVal;
                     return {
                         memberId: s.memberId,
@@ -54,7 +79,7 @@ export const checkRecurringExpenses = async () => {
             }
             
             // 4. Create standard group Expense record
-            const newExpense = await Expense.create({
+            await Expense.create({
                 group: rule.group,
                 paidBy: rule.paidBy,
                 amount: convertedAmount,
@@ -70,21 +95,8 @@ export const checkRecurringExpenses = async () => {
             
             console.log(`[Scheduler] Created expense "${rule.description}" of ${rule.amount} ${expenseCurrency} in Group ${group.name}.`);
             
-            // 5. Compute the nextDueDate based on frequency
-            const nextDueDate = new Date(rule.nextDueDate);
-            if (rule.frequency === "daily") {
-                nextDueDate.setDate(nextDueDate.getDate() + 1);
-            } else if (rule.frequency === "weekly") {
-                nextDueDate.setDate(nextDueDate.getDate() + 7);
-            } else if (rule.frequency === "monthly") {
-                nextDueDate.setMonth(nextDueDate.getMonth() + 1);
-            } else if (rule.frequency === "yearly") {
-                nextDueDate.setFullYear(nextDueDate.getFullYear() + 1);
-            } else {
-                nextDueDate.setMonth(nextDueDate.getMonth() + 1); // default monthly
-            }
-            
-            rule.nextDueDate = nextDueDate;
+            // 5. Advance nextDueDate strictly into the future
+            rule.nextDueDate = computeNextDueDate(rule.nextDueDate, rule.frequency, now);
             rule.lastTriggeredAt = now;
             await rule.save();
         }

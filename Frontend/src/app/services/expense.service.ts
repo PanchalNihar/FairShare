@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { BehaviorSubject, firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
+import { AuthService } from './auth.service';
 
 export interface Expense {
   _id: string;
@@ -59,7 +60,17 @@ export class ExpenseService {
 
   expenses$ = this.expenseSubject.asObservable();
 
-  constructor(private http: HttpClient) {}
+  private lastUserId: string | null = null;
+
+  constructor(private http: HttpClient, private authService: AuthService) {
+    this.authService.currentUser$.subscribe((user) => {
+      const userId = (user as any)?._id || user?.id || null;
+      if (!userId || userId !== this.lastUserId) {
+        this.expenseSubject.next([]);
+      }
+      this.lastUserId = userId;
+    });
+  }
 
   getExpense(): Expense[] {
     return this.expenseSubject.value;
@@ -112,7 +123,8 @@ export class ExpenseService {
     description: string,
     paidBy: string,
     paidTo: string,
-    expenseDate?: string
+    expenseDate?: string,
+    currency?: string
   ): Promise<void> {
 
     await firstValueFrom(
@@ -125,6 +137,7 @@ export class ExpenseService {
         paidTo,
         isSettlement: true,
         expenseDate,
+        currency,
       })
     );
 

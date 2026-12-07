@@ -22,8 +22,8 @@ export const getExchangeRate = async (baseCurrency, targetCurrency) => {
   }
 
   // Fallback lookup
-  const baseRates = FALLBACK_RATES[baseCurrency] || FALLBACK_RATES.INR;
-  if (baseRates[targetCurrency]) {
+  const baseRates = FALLBACK_RATES[baseCurrency];
+  if (baseRates && baseRates[targetCurrency]) {
     return baseRates[targetCurrency];
   }
   

@@ -41,6 +41,25 @@ export class AuthService {
     }
   }
 
+  private isTokenExpired(token: string): boolean {
+    try {
+      const parts = token.split('.');
+      if (parts.length !== 3) return true;
+      const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      const payload = JSON.parse(atob(base64));
+      if (typeof payload.exp !== 'number') return false;
+      return payload.exp * 1000 <= Date.now();
+    } catch {
+      return true;
+    }
+  }
+
+  clearSession(): void {
+    this.removeLocalStorageItem('token');
+    this.removeLocalStorageItem('currentUser');
+    this.currentUserSubject.next(null);
+  }
+
   constructor(private http: HttpClient) {
     this.loadCurrentUser();
   }
@@ -159,9 +178,7 @@ export class AuthService {
       console.error('Logout request failed', e);
     }
 
-    this.removeLocalStorageItem('token');
-    this.removeLocalStorageItem('currentUser');
-    this.currentUserSubject.next(null);
+    this.clearSession();
   }
 
   async loadCurrentUser() {
@@ -176,14 +193,20 @@ export class AuthService {
         this.currentUserSubject.next(response.data);
         this.setLocalStorageItem('currentUser', JSON.stringify(response.data));
       }
-    } catch {
-      // Fallback to localstorage user if token exists
+    } catch (error: any) {
+      // Never fall back to cached user when the server explicitly rejects the session
+      if (error?.status === 401 || error?.status === 403) {
+        this.clearSession();
+        return;
+      }
+
+      // Fallback to localStorage user only for offline/network errors with an unexpired token
       const localUser = this.getCurrentUser();
       const token = this.getLocalStorageItem('token');
-      if (localUser && token) {
+      if (localUser && token && !this.isTokenExpired(token)) {
         this.currentUserSubject.next(localUser);
       } else {
-        this.currentUserSubject.next(null);
+        this.clearSession();
       }
     } finally {
       this.authLoadedSubject.next(true);
@@ -192,10 +215,20 @@ export class AuthService {
 
   getCurrentUser(): UserProfile | null {
     const currentUser = this.getLocalStorageItem('currentUser');
-    return currentUser ? JSON.parse(currentUser) : null;
+    if (!currentUser) return null;
+    try {
+      return JSON.parse(currentUser);
+    } catch {
+      return null;
+    }
   }
 
   isAuthenticated() {
+    const token = this.getLocalStorageItem('token');
+    if (token && this.isTokenExpired(token)) {
+      this.clearSession();
+      return false;
+    }
     return this.currentUserSubject.value != null;
   }
 
@@ -237,6 +270,7 @@ export class AuthService {
       mobileNumber: updatedUser.mobileNumber,
     };
 
+    this.setLocalStorageItem('currentUser', JSON.stringify(mappedUser));
     this.currentUserSubject.next(mappedUser);
     return mappedUser;
   }

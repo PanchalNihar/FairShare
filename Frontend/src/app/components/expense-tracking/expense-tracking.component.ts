@@ -1,7 +1,8 @@
-import { Component, OnInit, ViewEncapsulation } from '@angular/core';
+import { Component, OnInit, OnDestroy, ViewEncapsulation } from '@angular/core';
 import { CommonModule, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { Subscription } from 'rxjs';
 
 import { NavbarComponent } from '../navbar/navbar.component';
 import { GroupService } from '../../services/group.service';
@@ -24,7 +25,7 @@ import { CustomModalComponent } from '../../shared/custom-modal/custom-modal.com
   styleUrls: ['./expense-tracking.component.css'],
   encapsulation: ViewEncapsulation.None,
 })
-export class ExpenseTrackingComponent implements OnInit {
+export class ExpenseTrackingComponent implements OnInit, OnDestroy {
 
   availableGroups: any[] = [];
 
@@ -55,6 +56,7 @@ export class ExpenseTrackingComponent implements OnInit {
   monthlyData: any[] = [];
   categoryTotal = 0;
   recentTopExpenses: any[] = [];
+  private groupsSub?: Subscription;
 
   constructor(
     private groupService: GroupService,
@@ -65,7 +67,7 @@ export class ExpenseTrackingComponent implements OnInit {
 
   ngOnInit(): void {
 
-    this.groupService.groups$.subscribe({
+    this.groupsSub = this.groupService.groups$.subscribe({
 
       next: (groups) => {
 
@@ -81,6 +83,10 @@ export class ExpenseTrackingComponent implements OnInit {
 
     });
 
+  }
+
+  ngOnDestroy(): void {
+    this.groupsSub?.unsubscribe();
   }
 
   async onGroupSelect(): Promise<void> {
@@ -259,7 +265,9 @@ export class ExpenseTrackingComponent implements OnInit {
         settlement.amount,
         description,
         settlement.fromId,
-        settlement.toId
+        settlement.toId,
+        undefined,
+        this.getGroupCurrency()
       );
 
       this.openModal('Success', 'Settlement recorded successfully!', 'success');
@@ -342,6 +350,10 @@ export class ExpenseTrackingComponent implements OnInit {
     doc.setFontSize(11);
 
     this.balances.forEach(b => {
+      if (y > 275) {
+        doc.addPage();
+        y = 20;
+      }
       const balanceText = b.balance >= 0 ? `+${groupCurrency} ${b.balance.toFixed(2)}` : `-${groupCurrency} ${Math.abs(b.balance).toFixed(2)}`;
       doc.text(b.username, 14, y);
       doc.text(`Paid: ${groupCurrency} ${b.paid.toFixed(2)}`, 80, y);
@@ -358,6 +370,10 @@ export class ExpenseTrackingComponent implements OnInit {
 
     // Suggested settlements section
     y += 4;
+    if (y > 260) {
+      doc.addPage();
+      y = 20;
+    }
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(14);
     doc.setTextColor(30);
@@ -374,6 +390,10 @@ export class ExpenseTrackingComponent implements OnInit {
       y += 8;
     } else {
       this.settlements.forEach(s => {
+        if (y > 275) {
+          doc.addPage();
+          y = 20;
+        }
         doc.text(`${s.from} owes ${s.to} ${groupCurrency} ${s.amount.toFixed(2)}`, 14, y);
         y += 8;
       });

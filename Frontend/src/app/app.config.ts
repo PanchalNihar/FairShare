@@ -1,13 +1,18 @@
-import { ApplicationConfig, isDevMode } from '@angular/core';
-import { provideRouter } from '@angular/router';
-import { environment } from '../environments/environment';
+import { ApplicationConfig, Injector, inject, isDevMode } from '@angular/core';
+import { Router, provideRouter } from '@angular/router';
 import { routes } from './app.routes';
 import { provideServiceWorker } from '@angular/service-worker';
-import { HttpInterceptorFn, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpErrorResponse, HttpInterceptorFn, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { catchError, throwError } from 'rxjs';
+import { AuthService } from './services/auth.service';
 
 export const credentialsInterceptor: HttpInterceptorFn = (req, next) => {
-  const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
-  const headers: any = {};
+  const injector = inject(Injector);
+  const router = inject(Router);
+  const token = typeof window !== 'undefined' && typeof localStorage !== 'undefined'
+    ? localStorage.getItem('token')
+    : null;
+  const headers: Record<string, string> = {};
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
   }
@@ -17,7 +22,26 @@ export const credentialsInterceptor: HttpInterceptorFn = (req, next) => {
     setHeaders: headers
   });
 
-  return next(cloned);
+  return next(cloned).pipe(
+    catchError((error: HttpErrorResponse) => {
+      const isAuthEndpoint =
+        req.url.includes('/auth/login') ||
+        req.url.includes('/auth/signup') ||
+        req.url.includes('/auth/google') ||
+        req.url.includes('/auth/me') ||
+        req.url.includes('/auth/logout');
+
+      if (error.status === 401 && !isAuthEndpoint && typeof window !== 'undefined') {
+        const authService = injector.get(AuthService);
+        authService.clearSession();
+        if (!router.url.startsWith('/signin') && !router.url.startsWith('/signup')) {
+          router.navigate(['/signin']);
+        }
+      }
+
+      return throwError(() => error);
+    })
+  );
 };
 
 export const appConfig: ApplicationConfig = {

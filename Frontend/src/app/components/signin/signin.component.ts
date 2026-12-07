@@ -28,6 +28,8 @@ import { environment } from '../../../environments/environment';
 export class SigninComponent implements OnInit, OnDestroy, AfterViewInit {
   loginForm!: FormGroup;
   private authSubscription?: Subscription;
+  private googleInitTimer?: ReturnType<typeof setTimeout>;
+  private isDestroyed = false;
   isModalOpen = false;
   modalTitle = '';
   modalMessage = '';
@@ -66,28 +68,36 @@ export class SigninComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   private initializeGoogleButton(): void {
-    if (typeof window !== 'undefined') {
-      if ((window as any).google) {
-        (window as any).google.accounts.id.initialize({
-          client_id: this.googleClientId,
-          callback: (response: any) => {
-            this.zone.run(() => {
-              this.onGoogleLogin(response.credential);
-            });
-          }
-        });
+    if (this.isDestroyed || typeof window === 'undefined') {
+      return;
+    }
+    if ((window as any).google) {
+      (window as any).google.accounts.id.initialize({
+        client_id: this.googleClientId,
+        callback: (response: any) => {
+          this.zone.run(() => {
+            this.onGoogleLogin(response.credential);
+          });
+        }
+      });
+      const btnEl = document.getElementById('google-signin-btn');
+      if (btnEl) {
         (window as any).google.accounts.id.renderButton(
-          document.getElementById('google-signin-btn'),
+          btnEl,
           { theme: 'outline', size: 'large', shape: 'pill', text: 'signin_with' }
         );
-      } else {
-        // script not fully ready, check again shortly
-        setTimeout(() => this.initializeGoogleButton(), 100);
       }
+    } else {
+      // script not fully ready, check again shortly
+      this.googleInitTimer = setTimeout(() => this.initializeGoogleButton(), 100);
     }
   }
 
   ngOnDestroy(): void {
+    this.isDestroyed = true;
+    if (this.googleInitTimer) {
+      clearTimeout(this.googleInitTimer);
+    }
     // Clean up subscription when component is destroyed
     if (this.authSubscription) {
       this.authSubscription.unsubscribe();
@@ -119,12 +129,15 @@ export class SigninComponent implements OnInit, OnDestroy, AfterViewInit {
     }
   }
   private handleError(error: any): void {
-    let errorMessage = 'An error occurred during login.';
-    if (error.code === 'auth/user-not-found') {
+    let errorMessage =
+      error?.error?.message ||
+      error?.message ||
+      'An error occurred during login.';
+    if (error?.code === 'auth/user-not-found') {
       errorMessage = 'No account found with this email.';
-    } else if (error.code === 'auth/wrong-password') {
+    } else if (error?.code === 'auth/wrong-password') {
       errorMessage = 'Invalid password.';
-    } else if (error.code === 'auth/invalid-email') {
+    } else if (error?.code === 'auth/invalid-email') {
       errorMessage = 'Invalid email format.';
     }
     this.openModal('Login Error', errorMessage, 'error');

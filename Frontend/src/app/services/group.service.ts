@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { BehaviorSubject, firstValueFrom } from 'rxjs';
 import QRCode from 'qrcode';
 import { environment } from '../../environments/environment';
+import { AuthService } from './auth.service';
 
 export interface GroupMember {
   user: {
@@ -42,8 +43,19 @@ export class GroupService {
 
   groups$ = this.groupsSubject.asObservable();
 
-  constructor(private http: HttpClient) {
-    this.loadGroups();
+  private lastUserId: string | null = null;
+
+  constructor(private http: HttpClient, private authService: AuthService) {
+    this.authService.currentUser$.subscribe((user) => {
+      const userId = (user as any)?._id || user?.id || null;
+      if (!userId) {
+        this.lastUserId = null;
+        this.groupsSubject.next([]);
+      } else if (userId !== this.lastUserId) {
+        this.lastUserId = userId;
+        this.loadGroups();
+      }
+    });
   }
 
   async loadGroups(): Promise<void> {
@@ -144,7 +156,7 @@ export class GroupService {
 
   async searchUsers(search: string): Promise<UserSearch[]> {
     const response: any = await firstValueFrom(
-      this.http.get(`${environment.apiUrl}/auth/search?search=${search}`, {
+      this.http.get(`${environment.apiUrl}/auth/search?search=${encodeURIComponent(search)}`, {
         withCredentials: true,
       }),
     );

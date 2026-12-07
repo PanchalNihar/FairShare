@@ -162,24 +162,26 @@
       </button>
     </div>
     <div class="modal-body" style="text-align:left;">
-      <input class="form-input" placeholder="Search member..." [(ngModel)]="newMember" (input)="searchUser()">
+      <ng-container *ngIf="isOwner(selectedGroupForManage)">
+        <input class="form-input" placeholder="Search member..." [(ngModel)]="manageNewMember" (input)="searchManageUser()">
 
-      <div *ngFor="let user of searchResults" class="manage-member-row">
-        <span class="manage-member-name">
-          <span *ngIf="user.isNew">Add "{{ user.username }}"</span>
-          <span *ngIf="!user.isNew">{{ user.username }}</span>
-        </span>
-        <button class="btn btn-sm btn-primary" (click)="addMemberToGroup(user)">Add</button>
-      </div>
+        <div *ngFor="let user of manageSearchResults" class="manage-member-row">
+          <span class="manage-member-name">
+            <span *ngIf="user.isNew">Add "{{ user.username }}"</span>
+            <span *ngIf="!user.isNew">{{ user.username }}</span>
+          </span>
+          <button class="btn btn-sm btn-primary" (click)="addMemberToGroup(user)">Add</button>
+        </div>
 
-      <hr class="modal-divider">
+        <hr class="modal-divider">
+      </ng-container>
 
       <div *ngFor="let member of selectedGroupForManage.members" class="manage-member-row">
         <span class="manage-member-name">
           {{ member.user.username }}
           <span *ngIf="member.role=='owner'" class="owner-badge">Owner</span>
         </span>
-        <button *ngIf="member.role!='owner'" class="chip-remove" (click)="removeMember(selectedGroupForManage,member)">
+        <button *ngIf="isOwner(selectedGroupForManage) && member.role!='owner'" class="chip-remove" (click)="removeMember(selectedGroupForManage,member)">
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;color:var(--g-danger);">
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>

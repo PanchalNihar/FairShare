@@ -24,8 +24,10 @@ export const signup = async (req, res) => {
       });
     }
 
+    const normalizedEmail = email.toLowerCase().trim();
+
     // Check existing email
-    const existingUser = await User.findOne({ email });
+    const existingUser = await User.findOne({ email: normalizedEmail });
 
     if (existingUser) {
       return res.status(409).json({
@@ -49,7 +51,7 @@ export const signup = async (req, res) => {
     // Create user
     const user = await User.create({
       username,
-      email,
+      email: normalizedEmail,
       password: hashedPassword,
       mobileNumber
     });
@@ -95,7 +97,7 @@ export const login = async (req, res) => {
       });
     }
 
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email: email.toLowerCase().trim() });
 
     if (!user) {
       return res.status(401).json({
@@ -127,6 +129,7 @@ export const login = async (req, res) => {
           username: user.username,
           email: user.email,
           avatar: user.avatar,
+          mobileNumber: user.mobileNumber,
         },
       },
     });
@@ -167,19 +170,21 @@ export const searchUsers = async (req, res) => {
       });
     }
 
+    const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
     const users = await User.find({
       $and: [
         {
           $or: [
             {
               username: {
-                $regex: search,
+                $regex: escapedSearch,
                 $options: "i",
               },
             },
             {
               email: {
-                $regex: search,
+                $regex: escapedSearch,
                 $options: "i",
               },
             },

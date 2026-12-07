@@ -21,6 +21,7 @@ export class NavbarComponent implements OnInit, OnDestroy {
   modalMessage = '';
   modalType: 'success' | 'error' | 'warning' | 'info' = 'info';
   private routerSub?: Subscription;
+  private authSub?: Subscription;
 
   isConfirmMode: boolean = false;
   constructor(
@@ -36,7 +37,7 @@ export class NavbarComponent implements OnInit, OnDestroy {
     this.isModalOpen = true;
   }
   ngOnInit(): void {
-    this.auth.currentUser$.subscribe((user) => {
+    this.authSub = this.auth.currentUser$.subscribe((user) => {
       this.isLoggedIn = !!user;
     });
 
@@ -48,10 +49,11 @@ export class NavbarComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    if (this.routerSub) {
-      this.routerSub.unsubscribe();
+    this.authSub?.unsubscribe();
+    this.routerSub?.unsubscribe();
+    if (typeof document !== 'undefined') {
+      this.renderer.removeStyle(document.body, 'overflow');
     }
-    this.renderer.removeStyle(document.body, 'overflow');
   }
 
   toggleMobileMenu(): void {

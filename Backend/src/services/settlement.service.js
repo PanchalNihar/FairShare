@@ -43,7 +43,7 @@ export const calculateSettlements = (balances) => {
             debtor.balance
         );
 
-        const roundedAmount = Math.round(amount);
+        const roundedAmount = Math.round(amount * 100) / 100;
 
         if (roundedAmount > 0) {
             settlements.push({

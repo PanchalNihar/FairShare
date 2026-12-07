@@ -4,6 +4,7 @@ import jwt from "jsonwebtoken";
 import User from "../models/User.js";
 import bcrypt from "bcrypt";
 import Expense from "../models/Expense.js";
+import RecurringExpense from "../models/RecurringExpense.js";
 
 const formatGroupMembers = (group) => {
   if (!group) return null;
@@ -181,7 +182,7 @@ export const joinGroup = async (req, res) => {
         }
 
         const alreadyMember = group.members.some(
-            member => member.user.toString() === req.user._id.toString()
+            member => member.user && member.user.toString() === req.user._id.toString()
         );
 
         if (alreadyMember) {
@@ -389,6 +390,7 @@ export const deleteGroup = async (req, res) => {
 
     const owner = group.members.find(
       (m) =>
+        m.user &&
         m.user.toString() === req.user._id.toString() &&
         m.role === "owner"
     );
@@ -400,8 +402,9 @@ export const deleteGroup = async (req, res) => {
       });
     }
 
-    // Delete all expenses of this group
+    // Delete all expenses and recurring rules of this group
     await Expense.deleteMany({ group: groupId });
+    await RecurringExpense.deleteMany({ group: groupId });
 
     // Delete the group itself
     await Group.findByIdAndDelete(groupId);

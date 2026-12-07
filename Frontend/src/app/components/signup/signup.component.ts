@@ -29,6 +29,7 @@ export class SignupComponent implements OnInit {
   modalTitle = '';
   modalMessage = '';
   modalType: 'success' | 'error' | 'warning' | 'info' = 'info';
+  private signupSuccess = false;
   constructor(
     private formBuilder: FormBuilder,
     private router: Router,
@@ -53,11 +54,20 @@ export class SignupComponent implements OnInit {
     if (this.signupForm.valid) {
       const { email, password, username, mobileNumber } = this.signupForm.value;
 
-      let result = await this.auth.signUp(email, password, username, mobileNumber);
-      if (result) {
-        localStorage.setItem('signupResult', JSON.stringify(result));
-        this.openModal('Success', 'Successfully registered!', 'success');
-        this.router.navigate(['/signin']);
+      try {
+        const result = await this.auth.signUp(email, password, username, mobileNumber);
+        if (result) {
+          localStorage.setItem('signupResult', JSON.stringify(result));
+          this.signupSuccess = true;
+          this.openModal('Success', 'Successfully registered!', 'success');
+        }
+      } catch (error: any) {
+        this.signupSuccess = false;
+        const message =
+          error?.error?.message ||
+          error?.message ||
+          'Unable to create account. Please try again.';
+        this.openModal('Registration Failed', message, 'error');
       }
     } else {
       this.openModal(
@@ -72,5 +82,9 @@ export class SignupComponent implements OnInit {
   }
   closeModal() {
     this.isModalOpen = false;
+    if (this.signupSuccess) {
+      this.signupSuccess = false;
+      this.router.navigate(['/about']);
+    }
   }
 }
