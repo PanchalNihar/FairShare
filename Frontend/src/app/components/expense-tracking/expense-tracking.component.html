@@ -45,10 +45,12 @@
       <div class="settings-section">
         <h2 class="section-heading">Select Group</h2>
         <p class="section-desc">Choose a group to calculate balances and suggest splits.</p>
-        <select class="form-input form-select" [(ngModel)]="selectedGroupId" (change)="onGroupSelect()">
-          <option value="">Select Group</option>
-          <option *ngFor="let group of availableGroups" [value]="group._id">{{ group.name }}</option>
-        </select>
+        <app-custom-select
+          [options]="groupOptions"
+          [(ngModel)]="selectedGroupId"
+          (valueChange)="onGroupSelect()"
+          placeholder="Select Group"
+        ></app-custom-select>
       </div>
     </div>
 

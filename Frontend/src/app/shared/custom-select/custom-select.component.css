@@ -1,0 +1,229 @@
+:host {
+  display: block;
+  width: 100%;
+  --cs-bg: #f5f7fa;
+  --cs-card-bg: #ffffff;
+  --cs-text-primary: #1a1a2e;
+  --cs-text-secondary: #6c757d;
+  --cs-border: #e1e4e8;
+  --cs-border-light: #f1f3f5;
+  --cs-accent: #4a90e2;
+  --cs-accent-light: #ebf4fb;
+  --cs-shadow: 0 10px 28px rgba(15, 23, 42, 0.12), 0 2px 8px rgba(15, 23, 42, 0.06);
+  --cs-transition: 180ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+:host-context(.dark-theme) {
+  --cs-bg: #0f1419;
+  --cs-card-bg: #1a1f2e;
+  --cs-text-primary: #f8f9fa;
+  --cs-text-secondary: #adb5bd;
+  --cs-border: #2c3e50;
+  --cs-border-light: #252b3b;
+  --cs-accent: #5ba3f5;
+  --cs-accent-light: #1e3a5f;
+  --cs-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.cs-wrapper {
+  position: relative;
+  width: 100%;
+}
+
+.cs-wrapper.cs-open {
+  z-index: 1050;
+}
+
+.cs-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--cs-border);
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  background-color: var(--cs-bg);
+  color: var(--cs-text-primary);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: all var(--cs-transition);
+}
+
+.cs-compact .cs-trigger {
+  padding: 10px 10px;
+}
+
+.cs-trigger:hover:not(:disabled) {
+  border-color: var(--cs-accent);
+  transform: none;
+  filter: none;
+}
+
+.cs-trigger:focus,
+.cs-open .cs-trigger {
+  outline: none;
+  border-color: var(--cs-accent);
+  box-shadow: 0 0 0 3px rgba(74, 144, 226, 0.14);
+}
+
+.cs-trigger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.cs-trigger-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cs-placeholder {
+  color: var(--cs-text-secondary);
+  opacity: 0.8;
+}
+
+.cs-chevron {
+  width: 16px;
+  height: 16px;
+  color: var(--cs-text-secondary);
+  flex-shrink: 0;
+  transition: transform var(--cs-transition), color var(--cs-transition);
+}
+
+.cs-chevron.rotated {
+  transform: rotate(180deg);
+  color: var(--cs-accent);
+}
+
+.cs-dropdown-card {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  min-width: 100%;
+  background: var(--cs-card-bg);
+  border: 1px solid var(--cs-border);
+  border-radius: 12px;
+  box-shadow: var(--cs-shadow);
+  padding: 6px;
+  max-height: 240px;
+  overflow-y: auto;
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: csSlideDown 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.cs-compact .cs-dropdown-card {
+  min-width: 150px;
+}
+
+@keyframes csSlideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.cs-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--cs-text-primary);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.cs-option:hover,
+.cs-option.cs-highlighted {
+  background: var(--cs-border-light);
+  color: var(--cs-text-primary);
+  transform: none;
+  filter: none;
+}
+
+.cs-option.cs-selected {
+  background: var(--cs-accent-light);
+  color: var(--cs-accent);
+  font-weight: 600;
+}
+
+.cs-option.cs-selected:hover {
+  background: var(--cs-accent-light);
+  color: var(--cs-accent);
+}
+
+.cs-option-content {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.cs-option-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cs-option-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 50px;
+  background: var(--cs-bg);
+  color: var(--cs-text-secondary);
+  border: 1px solid var(--cs-border);
+  flex-shrink: 0;
+}
+
+.cs-selected .cs-option-badge {
+  background: var(--cs-card-bg);
+  color: var(--cs-accent);
+  border-color: transparent;
+}
+
+.cs-check-icon {
+  width: 15px;
+  height: 15px;
+  color: var(--cs-accent);
+  flex-shrink: 0;
+}
+
+.cs-empty {
+  padding: 12px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--cs-text-secondary);
+}
+
+.cs-dropdown-card::-webkit-scrollbar {
+  width: 6px;
+}
+
+.cs-dropdown-card::-webkit-scrollbar-thumb {
+  background: var(--cs-border);
+  border-radius: 3px;
+}

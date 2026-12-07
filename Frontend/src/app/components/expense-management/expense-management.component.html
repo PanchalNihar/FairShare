@@ -23,10 +23,12 @@
       <div class="settings-section">
         <h2 class="section-heading">Select Group</h2>
         <p class="section-desc">Choose a group to view and manage its expenses.</p>
-        <select class="form-input form-select" [(ngModel)]="selectedGroupId" (change)="onGroupChange()">
-          <option value="">Select Group</option>
-          <option *ngFor="let group of availableGroups" [value]="group._id">{{ group.name }}</option>
-        </select>
+        <app-custom-select
+          [options]="groupOptions"
+          [(ngModel)]="selectedGroupId"
+          (valueChange)="onGroupChange()"
+          placeholder="Select Group"
+        ></app-custom-select>
       </div>
     </div>
 
@@ -78,14 +80,14 @@
               <div class="form-group">
                 <label class="form-label">Amount</label>
                 <div class="amount-row">
-                  <select class="form-input form-select currency-select" [(ngModel)]="expenseCurrency" name="currency">
-                    <option value="INR">INR</option>
-                    <option value="USD">USD</option>
-                    <option value="EUR">EUR</option>
-                    <option value="GBP">GBP</option>
-                    <option value="CAD">CAD</option>
-                    <option value="AUD">AUD</option>
-                  </select>
+                  <app-custom-select
+                    class="currency-select"
+                    [options]="currencyOptions"
+                    [(ngModel)]="expenseCurrency"
+                    name="currency"
+                    [compact]="true"
+                    placeholder="Currency"
+                  ></app-custom-select>
                   <input type="number" class="form-input" [(ngModel)]="expenseAmount" name="amount" (input)="onAmountChange()" required />
                 </div>
               </div>
@@ -103,32 +105,34 @@
             <div class="form-row">
               <div class="form-group">
                 <label class="form-label">Paid By</label>
-                <select class="form-input form-select" [(ngModel)]="selectedPayeeId" name="paidBy" required>
-                  <option value="">Select Member</option>
-                  <option *ngFor="let member of selectedGroupMembers" [value]="getMemberId(member)">{{ getMemberName(member) }}</option>
-                </select>
+                <app-custom-select
+                  [options]="memberOptions"
+                  [(ngModel)]="selectedPayeeId"
+                  name="paidBy"
+                  placeholder="Select Member"
+                ></app-custom-select>
               </div>
               <div class="form-group">
                 <label class="form-label">Category</label>
-                <select class="form-input form-select" [(ngModel)]="expenseCategory" name="category">
-                  <option>Food</option>
-                  <option>Travel</option>
-                  <option>Shopping</option>
-                  <option>Entertainment</option>
-                  <option>Other</option>
-                </select>
+                <app-custom-select
+                  [options]="categoryOptions"
+                  [(ngModel)]="expenseCategory"
+                  name="category"
+                  placeholder="Select Category"
+                ></app-custom-select>
               </div>
             </div>
 
             <!-- Split Method -->
             <div class="form-group">
               <label class="form-label">Split Method</label>
-              <select class="form-input form-select" [(ngModel)]="splitType" name="splitType" (change)="onSplitTypeChange()">
-                <option value="equal">Equally</option>
-                <option value="exact">Exact Amounts</option>
-                <option value="percentage">Percentages</option>
-                <option value="shares">Shares</option>
-              </select>
+              <app-custom-select
+                [options]="splitMethodOptions"
+                [(ngModel)]="splitType"
+                name="splitType"
+                (valueChange)="onSplitTypeChange()"
+                placeholder="Select Split Method"
+              ></app-custom-select>
             </div>
 
             <!-- Split Configuration -->
@@ -162,12 +166,12 @@
               <div *ngIf="isRecurring" class="recurring-options">
                 <div class="form-group" style="margin-bottom:0;">
                   <label class="form-label">Frequency</label>
-                  <select class="form-input form-select" [(ngModel)]="recurringFrequency" name="recurringFrequency">
-                    <option value="daily">Daily</option>
-                    <option value="weekly">Weekly</option>
-                    <option value="monthly">Monthly</option>
-                    <option value="yearly">Yearly</option>
-                  </select>
+                  <app-custom-select
+                    [options]="frequencyOptions"
+                    [(ngModel)]="recurringFrequency"
+                    name="recurringFrequency"
+                    placeholder="Select Frequency"
+                  ></app-custom-select>
                 </div>
               </div>
             </div>

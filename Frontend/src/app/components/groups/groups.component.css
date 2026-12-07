@@ -196,29 +196,32 @@
 
 /* Search Dropdown */
 .search-dropdown {
-  margin-top: 4px;
+  margin-top: 6px;
   border: 1px solid var(--g-border);
-  border-radius: 8px;
-  max-height: 160px;
+  border-radius: 12px;
+  max-height: 200px;
   overflow: auto;
   background-color: var(--g-card-bg);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12), 0 2px 8px rgba(15, 23, 42, 0.06);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .search-item {
-  padding: 10px 14px;
+  padding: 9px 12px;
   cursor: pointer;
   font-size: 13.5px;
+  font-weight: 500;
   color: var(--g-text-primary);
-  border-bottom: 1px solid var(--g-border-light);
-  transition: background var(--g-transition);
-}
-
-.search-item:last-child {
-  border-bottom: none;
+  border-radius: 8px;
+  transition: background var(--g-transition), color var(--g-transition);
 }
 
 .search-item:hover {
   background: var(--g-accent-light);
+  color: var(--g-accent);
 }
 
 /* Selected Members Chips */

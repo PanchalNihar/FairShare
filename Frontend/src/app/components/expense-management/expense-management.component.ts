@@ -7,6 +7,7 @@ import { GroupService } from '../../services/group.service';
 import { NavbarComponent } from '../navbar/navbar.component';
 import { combineLatest, Subscription } from 'rxjs';
 import { CustomModalComponent } from '../../shared/custom-modal/custom-modal.component';
+import { CustomSelectComponent, SelectOption } from '../../shared/custom-select/custom-select.component';
 import { AuthService } from '../../services/auth.service';
 
 @Component({
@@ -17,6 +18,7 @@ import { AuthService } from '../../services/auth.service';
     ReactiveFormsModule,
     NavbarComponent,
     CustomModalComponent,
+    CustomSelectComponent,
   ],
   templateUrl: './expense-management.component.html',
   styleUrl: './expense-management.component.css',
@@ -59,6 +61,40 @@ export class ExpenseManagementComponent implements OnInit, OnDestroy {
   splitChecked: { [memberId: string]: boolean } = {};
   expenseCurrency: string = 'INR';
 
+  groupOptions: SelectOption[] = [];
+  memberOptions: SelectOption[] = [];
+
+  currencyOptions: SelectOption[] = [
+    { value: 'INR', label: 'INR', badge: '₹' },
+    { value: 'USD', label: 'USD', badge: '$' },
+    { value: 'EUR', label: 'EUR', badge: '€' },
+    { value: 'GBP', label: 'GBP', badge: '£' },
+    { value: 'CAD', label: 'CAD', badge: 'C$' },
+    { value: 'AUD', label: 'AUD', badge: 'A$' },
+  ];
+
+  categoryOptions: SelectOption[] = [
+    { value: 'Food', label: 'Food' },
+    { value: 'Travel', label: 'Travel' },
+    { value: 'Shopping', label: 'Shopping' },
+    { value: 'Entertainment', label: 'Entertainment' },
+    { value: 'Other', label: 'Other' },
+  ];
+
+  splitMethodOptions: SelectOption[] = [
+    { value: 'equal', label: 'Equally' },
+    { value: 'exact', label: 'Exact Amounts' },
+    { value: 'percentage', label: 'Percentages' },
+    { value: 'shares', label: 'Shares' },
+  ];
+
+  frequencyOptions: SelectOption[] = [
+    { value: 'daily', label: 'Daily' },
+    { value: 'weekly', label: 'Weekly' },
+    { value: 'monthly', label: 'Monthly' },
+    { value: 'yearly', label: 'Yearly' },
+  ];
+
 
 
   private expensesSub?: Subscription;
@@ -88,6 +124,11 @@ export class ExpenseManagementComponent implements OnInit, OnDestroy {
     next: (groups) => {
 
       this.availableGroups = groups;
+      this.groupOptions = groups.map((g) => ({
+        value: g._id,
+        label: g.name,
+        badge: g.currency || 'INR',
+      }));
 
       // If a group is already selected after refresh,
       // reload its expenses.
@@ -171,6 +212,7 @@ export class ExpenseManagementComponent implements OnInit, OnDestroy {
 
         this.expenseList = [];
         this.selectedGroupMembers = [];
+        this.memberOptions = [];
         this.selectedPayeeId = '';
         this.recurringList = [];
 
@@ -181,6 +223,11 @@ export class ExpenseManagementComponent implements OnInit, OnDestroy {
     const group = this.availableGroups.find((g) => g._id === this.selectedGroupId);
     if (group) {
       this.selectedGroupMembers = group.members || [];
+      this.memberOptions = this.selectedGroupMembers.map((m) => ({
+        value: this.getMemberId(m),
+        label: this.getMemberName(m),
+        badge: m.role === 'owner' ? 'Owner' : undefined,
+      }));
       this.defaultPayeeToCurrentUser();
       this.initializeSplits();
       this.expenseCurrency = group.currency || 'INR';

@@ -9,6 +9,7 @@ import { GroupService } from '../../services/group.service';
 import { ExpenseTrackingService } from '../../services/expense-tracking.service';
 import { ExpenseService } from '../../services/expense.service';
 import { CustomModalComponent } from '../../shared/custom-modal/custom-modal.component';
+import { CustomSelectComponent, SelectOption } from '../../shared/custom-select/custom-select.component';
 // import { jsPDF } from 'jspdf';
 
 @Component({
@@ -19,7 +20,8 @@ import { CustomModalComponent } from '../../shared/custom-modal/custom-modal.com
     CommonModule,
     FormsModule,
     DecimalPipe,
-    CustomModalComponent
+    CustomModalComponent,
+    CustomSelectComponent
   ],
   templateUrl: './expense-tracking.component.html',
   styleUrls: ['./expense-tracking.component.css'],
@@ -28,6 +30,7 @@ import { CustomModalComponent } from '../../shared/custom-modal/custom-modal.com
 export class ExpenseTrackingComponent implements OnInit, OnDestroy {
 
   availableGroups: any[] = [];
+  groupOptions: SelectOption[] = [];
 
   selectedGroupId = '';
 
@@ -72,6 +75,11 @@ export class ExpenseTrackingComponent implements OnInit, OnDestroy {
       next: (groups) => {
 
         this.availableGroups = groups;
+        this.groupOptions = groups.map((g) => ({
+          value: g._id,
+          label: g.name,
+          badge: g.currency || 'INR',
+        }));
 
       },
 

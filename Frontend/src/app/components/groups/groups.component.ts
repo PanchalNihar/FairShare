@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { NavbarComponent } from '../navbar/navbar.component';
 import { CustomModalComponent } from '../../shared/custom-modal/custom-modal.component';
+import { CustomSelectComponent, SelectOption } from '../../shared/custom-select/custom-select.component';
 import { Subscription } from 'rxjs';
 import { UserSearch } from '../../services/group.service';
 import { AuthService } from '../../services/auth.service';
@@ -12,7 +13,7 @@ import { AuthService } from '../../services/auth.service';
   selector: 'app-groups',
   templateUrl: './groups.component.html',
   styleUrls: ['./groups.component.css'],
-  imports: [FormsModule, CommonModule, NavbarComponent, CustomModalComponent],
+  imports: [FormsModule, CommonModule, NavbarComponent, CustomModalComponent, CustomSelectComponent],
   encapsulation: ViewEncapsulation.None,
 })
 export class GroupsComponent implements OnInit, OnDestroy {
@@ -20,6 +21,14 @@ export class GroupsComponent implements OnInit, OnDestroy {
   groupName = '';
   groupDescription = '';
   selectedCurrency = 'INR';
+  currencyOptions: SelectOption[] = [
+    { value: 'INR', label: 'INR (₹)', badge: '₹' },
+    { value: 'USD', label: 'USD ($)', badge: '$' },
+    { value: 'EUR', label: 'EUR (€)', badge: '€' },
+    { value: 'GBP', label: 'GBP (£)', badge: '£' },
+    { value: 'CAD', label: 'CAD ($)', badge: 'C$' },
+    { value: 'AUD', label: 'AUD ($)', badge: 'A$' },
+  ];
   qrCodeurl: string | null = null;
   isModalOpen = false;
   modalTitle = '';

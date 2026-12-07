@@ -1,0 +1,66 @@
+<div
+  class="cs-wrapper"
+  [class.cs-open]="isOpen"
+  [class.cs-disabled]="disabled"
+  [class.cs-compact]="compact"
+>
+  <button
+    type="button"
+    class="cs-trigger"
+    [attr.aria-expanded]="isOpen"
+    aria-haspopup="listbox"
+    [disabled]="disabled"
+    (click)="toggleDropdown()"
+    (keydown)="onKeyDown($event)"
+  >
+    <span class="cs-trigger-text" [class.cs-placeholder]="!selectedOption">
+      {{ displayLabel }}
+    </span>
+    <svg
+      class="cs-chevron"
+      [class.rotated]="isOpen"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
+      <polyline points="6 9 12 15 18 9"></polyline>
+    </svg>
+  </button>
+
+  <div *ngIf="isOpen" class="cs-dropdown-card" role="listbox">
+    <div *ngIf="options.length === 0" class="cs-empty">
+      No options available
+    </div>
+    <button
+      *ngFor="let option of options; let i = index"
+      type="button"
+      role="option"
+      class="cs-option"
+      [class.cs-selected]="option.value === value"
+      [class.cs-highlighted]="i === highlightedIndex"
+      [attr.aria-selected]="option.value === value"
+      (mouseenter)="highlightedIndex = i"
+      (click)="selectOption(option)"
+    >
+      <span class="cs-option-content">
+        <span class="cs-option-label">{{ option.label }}</span>
+        <span *ngIf="option.badge" class="cs-option-badge">{{ option.badge }}</span>
+      </span>
+      <svg
+        *ngIf="option.value === value"
+        class="cs-check-icon"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <polyline points="20 6 9 17 4 12"></polyline>
+      </svg>
+    </button>
+  </div>
+</div>
